@@ -1,0 +1,253 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum FollowStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+model User {
+  id           String    @id @default(uuid())
+  name         String
+  userName     String    @unique
+  email        String    @unique
+  password     String
+  profileImage String?
+  bio          String    @default("")
+  gender       Gender?
+  dob          DateTime?
+  isActive     Boolean   @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  resetOtp       String?
+  resetOtpExpiry DateTime?
+
+  isPrivate Boolean @default(false)
+
+  posts      Post[]
+  comments   Comment[]
+  likes      Like[]
+  reels      Reel[]
+  stories    Story[]
+  storyViews StoryView[]
+  savePosts  SavePost[]
+
+  followersCount Int @default(0)
+  followingCount Int @default(0)
+  postsCount     Int @default(0)
+
+  followers                Follow[]                  @relation("followers")
+  following                Follow[]                  @relation("following")
+  reelLikes                reelLike[]
+  reelComments             reelComment[]
+  messages                 Message[]
+  conversationParticipants ConversationParticipant[]
+
+  @@index([userName])
+  @@index([createdAt])
+  @@index([isActive])
+}
+
+model Post {
+  id        String     @id @default(uuid())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  caption   String
+  mediaType MediaType
+  media     String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  isDeleted Boolean    @default(false)
+  comments  Comment[]
+  likes     Like[]
+  savePosts SavePost[]
+}
+
+model Reel {
+  id           String        @id @default(uuid())
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  caption      String
+  media        String
+  isDeleted    Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  reelLikes    reelLike[]
+  reelComments reelComment[]
+}
+
+model Comment {
+  id      String @id @default(uuid())
+  content String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  post   Post?   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId String?
+
+  isDeleted Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model reelComment {
+  id      String @id @default(uuid())
+  content String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  String
+
+  reel   Reel?   @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  reelId String?
+
+  isDeleted Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Like {
+  id String @id @default(uuid())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId String
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+}
+
+model reelLike {
+  id String @id @default(uuid())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  reel   Reel   @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  reelId String
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, reelId])
+}
+
+model Story {
+  id        String    @id @default(uuid())
+  mediaType MediaType
+  media     String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  createdAt  DateTime    @default(now())
+  expiresAt  DateTime
+  storyViews StoryView[]
+}
+
+model StoryView {
+  id String @id @default(uuid())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  story   Story  @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  storyId String
+
+  viewedAt DateTime @default(now())
+
+  @@unique([userId, storyId])
+}
+
+model SavePost {
+  id String @id @default(uuid())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId String
+
+  isSaved Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+}
+
+model Follow {
+  id String @id @default(uuid())
+
+  follower   User   @relation("following", fields: [followerId], references: [id], onDelete: Cascade)
+  followerId String
+
+  following   User   @relation("followers", fields: [followingId], references: [id], onDelete: Cascade)
+  followingId String
+
+  status FollowStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+}
+
+model Message {
+  id String @id @default(uuid())
+
+  content   String?
+  media     String?
+  mediaType MediaType
+  isSeen    Boolean   @default(false)
+
+  sender   User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  senderId String
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+
+  createdAt DateTime @default(now())
+}
+
+model ConversationParticipant {
+  id String @id @default(uuid())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+
+  @@unique([userId, conversationId])
+}
+
+model Conversation {
+  id           String                    @id @default(uuid())
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+  messages     Message[]
+  participants ConversationParticipant[]
+}
